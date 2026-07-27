@@ -1,65 +1,250 @@
-import Image from "next/image";
+"use client";
+import {  useEffect, useState } from "react";
+import "./globals.css";
+import "./page.css";
+type Status = "To Do" | "In Progress" | "Completed";
+type Priority = "Low" | "Medium" | "High";
 
-export default function Home() {
+interface Task {
+  id: number;
+  title: string;
+  description: string;
+  priority: Priority;
+  deadline: string;
+  status: Status;
+}
+
+const initialForm = {
+  title: "",
+  description: "",
+  priority: "Medium" as Priority,
+  deadline: "",
+  status: "To Do" as Status,
+};
+
+export default function App() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const [form, setForm] = useState(initialForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("All");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+  }, [tasks]);
+
+  function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!form.title.trim() || !form.description.trim() || !form.deadline) {
+      setError("Please fill all fields");
+      return;
+    }
+
+    if (editingId !== null) {
+      setTasks(
+        tasks.map((task) =>
+          task.id === editingId ? { ...task, ...form } : task
+        )
+      );
+      setEditingId(null);
+    } else {
+      setTasks([...tasks, { id: Date.now(), ...form }]);
+    }
+
+    setForm(initialForm);
+    setError("");
+  }
+
+  function editTask(task: Task) {
+    setForm({
+      title: task.title,
+      description: task.description,
+      priority: task.priority,
+      deadline: task.deadline,
+      status: task.status,
+    });
+
+    setEditingId(task.id);
+    setError("");
+  }
+
+  function deleteTask(id: number) {
+    const confirmed = window.confirm("Delete this task?");
+
+    if (confirmed) {
+      setTasks(tasks.filter((task) => task.id !== id));
+    }
+  }
+
+  function changeStatus(id: number, status: Status) {
+    setTasks(
+      tasks.map((task) =>
+        task.id === id ? { ...task, status } : task
+      )
+    );
+  }
+
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch = task.title
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    const matchesPriority =
+      priorityFilter === "All" || task.priority === priorityFilter;
+
+    return matchesSearch && matchesPriority;
+  });
+
+  const statuses: Status[] = ["To Do", "In Progress", "Completed"];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="page">
+      <h1>Project Task Management Board</h1>
+
+      <form className="task-form" onSubmit={handleSubmit}>
+        <input
+          placeholder="Task title"
+          value={form.title}
+          onChange={(e) =>
+            setForm({ ...form, title: e.target.value })
+          }
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        <input
+          placeholder="Description"
+          value={form.description}
+          onChange={(e) =>
+            setForm({ ...form, description: e.target.value })
+          }
+        />
+
+        <select
+          value={form.priority}
+          onChange={(e) =>
+            setForm({
+              ...form,
+              priority: e.target.value as Priority,
+            })
+          }
+        >
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+        </select>
+
+        <input
+          type="date"
+          value={form.deadline}
+          onChange={(e) =>
+            setForm({ ...form, deadline: e.target.value })
+          }
+        />
+
+        <select
+          value={form.status}
+          onChange={(e) =>
+            setForm({
+              ...form,
+              status: e.target.value as Status,
+            })
+          }
+        >
+          <option>To Do</option>
+          <option>In Progress</option>
+          <option>Completed</option>
+        </select>
+
+        <button type="submit">
+          {editingId !== null ? "Update Task" : "Add Task"}
+        </button>
+      </form>
+
+      {error && <p className="error">{error}</p>}
+
+      <div className="filters">
+        <input
+          placeholder="Search by title"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <select
+          value={priorityFilter}
+          onChange={(e) => setPriorityFilter(e.target.value)}
+        >
+          <option>All</option>
+          <option>Low</option>
+          <option>Medium</option>
+          <option>High</option>
+        </select>
+      </div>
+
+      <section className="board">
+        {statuses.map((status) => {
+          const columnTasks = filteredTasks.filter(
+            (task) => task.status === status
+          );
+
+          return (
+            <div className="column" key={status}>
+              <h2>
+                {status} ({columnTasks.length})
+              </h2>
+
+              {columnTasks.length === 0 && (
+                <p className="empty">No tasks</p>
+              )}
+
+              {columnTasks.map((task) => (
+                <article className="task-card" key={task.id}>
+                  <h3>{task.title}</h3>
+                  <p>{task.description}</p>
+                  <p>
+                    <strong>Priority:</strong> {task.priority}
+                  </p>
+                  <p>
+                    <strong>Deadline:</strong> {task.deadline}
+                  </p>
+
+                  <select
+                    value={task.status}
+                    onChange={(e) =>
+                      changeStatus(
+                        task.id,
+                        e.target.value as Status
+                      )
+                    }
+                  >
+                    <option>To Do</option>
+                    <option>In Progress</option>
+                    <option>Completed</option>
+                  </select>
+
+                  <div className="actions">
+                    <button
+                      className="edit-button"
+                      onClick={() => editTask(task)}
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      className="delete-button"
+                      onClick={() => deleteTask(task.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          );
+        })}
+      </section>
+    </main>
   );
 }
